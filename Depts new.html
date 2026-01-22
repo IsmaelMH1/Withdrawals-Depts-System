@@ -1,0 +1,1775 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Withdrawals Tracking System — Offline (v11)</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  <style>
+    :root{
+      --sidebar:#2f3b48;
+      --sidebar-sub:#35424f;
+      --accent:#f7d000;  /* header */
+      --bg:#f4f6f8;
+      --card:#ffffff;
+      --muted:#69707a;
+      --active:#1c3879;  /* dark blue highlight */
+      --primary:#1c7ed6;
+      --danger:#e03131;
+      --success:#2b8a3e;
+    }
+    *{box-sizing:border-box;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial;}
+    body{margin:0;background:var(--bg);color:#222}
+    .app{display:flex;min-height:100vh}
+    .sidebar{width:260px;background:var(--sidebar);color:white;flex-shrink:0;overflow-y:auto}
+    .brand{display:flex;align-items:center;gap:12px;padding:16px}
+    .logo{width:40px;height:40px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;color:#222}
+    .nav{display:flex;flex-direction:column}
+    .nav-item>button{background:transparent;border:none;color:rgba(255,255,255,0.9);padding:12px 16px;text-align:left;width:100%;font-size:15px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+    .nav-item>button:hover{background:rgba(255,255,255,0.1)}
+    .submenu{max-height:0;overflow:hidden;transition:max-height 0.3s ease;display:flex;flex-direction:column;background:var(--sidebar-sub)}
+    .submenu.open{max-height:600px;}
+    .submenu button{background:transparent;border:none;color:rgba(255,255,255,0.9);padding:10px 36px;text-align:left;font-size:14px;cursor:pointer;display:flex;gap:8px;align-items:center;width:100%}
+    .submenu button:hover{background:rgba(255,255,255,0.1)}
+    .submenu button.active{background:var(--active);color:white;font-weight:600}
+    
+    .main{flex:1;display:flex;flex-direction:column}
+    .header{background:var(--accent);padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+    .container{padding:22px}
+    .card{background:var(--card);border-radius:10px;padding:16px;box-shadow:0 2px 8px rgba(16,24,40,0.06);margin-bottom:16px}
+    .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .row .col{flex:1;min-width:220px}
+    input,select,textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid #e6e9ee;font-size:14px;outline:none}
+    input.invalid, select.invalid, textarea.invalid{border-color:var(--danger); background:#fff5f5}
+    .error{color:var(--danger); font-size:12px; margin-top:4px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px 8px;border-bottom:1px solid #eef1f4;text-align:left;vertical-align:top}
+    th{background:#fbfbfb; user-select:none; cursor:pointer}
+    th.nosort{cursor:default}
+    th.sort-asc::after{content:" ▲"; font-size:12px}
+    th.sort-desc::after{content:" ▼"; font-size:12px}
+    .text-right{text-align:right}
+    .btn{display:inline-block;padding:8px 12px;border-radius:8px;border:none;cursor:pointer}
+    .btn.primary{background:var(--active);color:white}
+    .btn.ghost{background:transparent;border:1px solid #e6e9ee}
+    .btn.danger{background:#e63946;color:white}
+    .status.active{color:var(--success);font-weight:600}
+    .status.expired{color:var(--danger);font-weight:600}
+    .actions{display:flex;gap:8px;justify-content:flex-end}
+    .empty{padding:40px;text-align:center;color:var(--muted)}
+    footer{padding:12px 22px;color:var(--muted);font-size:13px}
+    .small{font-size:13px}
+    .pagination{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:10px}
+    .pagination button{padding:6px 10px}
+    .toast{position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; gap:8px; z-index:99999}
+    .toast .t{background:#111;color:#fff; padding:10px 12px; border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,0.2); min-width:220px}
+    .toast .t.success{background:#2b8a3e}
+    .toast .t.error{background:#c92a2a}
+    .toast .t.info{background:#1c7ed6}
+    /* dashboard cards */
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+    .kpi{background:var(--card);border-radius:10px;padding:16px;box-shadow:0 2px 8px rgba(16,24,40,0.06)}
+    .kpi .title{color:#6b7280;font-size:13px}
+    .kpi .value{font-size:26px;font-weight:700;margin-top:6px}
+    .chartWrap{background:var(--card);border-radius:10px;padding:12px;box-shadow:0 2px 8px rgba(16,24,40,0.06)}
+
+    /* Modal (for edit) */
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:10000;animation:fadeIn .18s ease}
+    .modal-content{background:white;border-radius:12px;max-width:620px;width:100%;padding:0;overflow:hidden;animation:scaleIn .18s ease}
+    .modal-header{background:var(--active);color:white;padding:12px 16px;font-weight:700}
+    .modal-body{padding:16px}
+    .modal-footer{padding:12px 16px;display:flex;justify-content:flex-end;gap:8px}
+    @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+    @keyframes scaleIn{from{transform:scale(.97)}to{transform:scale(1)}}
+    /* Better contrast for Cash Bar / Cash Box */
+.card h3 {
+  background: var(--active);
+  color: #fff;
+  padding: 8px 12px;
+  margin: -16px -16px 12px -16px;
+  border-radius: 10px 10px 0 0;
+  font-size: 16px;
+}
+
+table tbody tr:nth-child(odd) {
+  background: #fafafa;
+}
+table tbody tr:hover {
+  background: #f1f5f9;
+}
+
+/* KPI styling */
+.kpi { text-align: center; }
+.kpi .title { font-size: 13px; color: #555; }
+.kpi .value { font-size: 22px; font-weight: 700; margin-top: 6px; }
+.kpi:nth-child(1) .value { color: #1c7ed6; } /* blue */
+.kpi:nth-child(2) .value { color: #e03131; } /* red */
+.kpi:nth-child(3) .value { color: #f08c00; } /* orange */
+.kpi:nth-child(4) .value { color: #2b8a3e; } /* green */
+
+/* Inputs grouping */
+.card form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.card form .col {
+  flex: 1;
+  min-width: 180px;
+}
+.card form label {
+  font-size: 13px;
+  color: #444;
+  margin-bottom: 4px;
+  display: block;
+}
+.card form input {
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 8px;
+}
+/* === Professional table design (for Cash Bar & Cash Box) === */
+.table-responsive table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.4;
+  table-layout: fixed;
+}
+
+.table-responsive thead {
+  background: #f8f9fa;
+  border-bottom: 2px solid #ddd;
+}
+
+.table-responsive th,
+.table-responsive td {
+  border: none;
+  padding: 10px 8px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table-responsive th {
+  font-weight: 600;
+  color: #333;
+}
+
+.table-responsive tbody tr:nth-child(even) {
+  background: #f9f9f9;
+}
+
+.table-responsive tbody tr:nth-child(odd) {
+  background: #ffffff;
+}
+
+.table-responsive tbody tr:hover td {
+  background: #eef6ff;
+}
+
+/* Wider Note column, consistent with your layout */
+.table-responsive th:last-child,
+.table-responsive td:last-child {
+  width: 45%;
+  text-align: left;
+}
+
+
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">WG</div>
+        <div>
+          <div style="font-weight:700">Admin</div>
+          <div style="font-size:13px;color:rgba(255,255,255,0.7)">Withdrawals System</div>
+        </div>
+      </div>
+      <nav class="nav" id="nav">
+        <div class="nav-item">
+          <button data-view="dashboard"><span><i class="fa fa-gauge"></i> Dashboard</span><i class="fa"></i></button>
+        </div>
+        <div class="nav-item">
+          <button data-toggle="members"><span><i class="fa fa-users"></i> Members</span><i class="fa fa-chevron-right"></i></button>
+          <div class="submenu" id="submenu-members">
+            <button data-view="members_all"><i class="fa fa-user"></i> All Members</button>
+            <button data-view="members_add"><i class="fa fa-plus"></i> Add New</button>
+          </div>
+        </div>
+        <div class="nav-item">
+          <button data-toggle="withdrawals"><span><i class="fa fa-money-bill"></i> Withdrawals</span><i class="fa fa-chevron-right"></i></button>
+          <div class="submenu" id="submenu-withdrawals">
+            <button data-view="withdrawals_all"><i class="fa fa-dollar-sign"></i> All Withdrawals</button>
+            <button data-view="withdrawals_report"><i class="fa fa-chart-bar"></i> Report</button>
+          </div>
+        </div>
+        <div class="nav-item">
+          <button data-toggle="gym"><span><i class="fa fa-dumbbell"></i> Gym Debits</span><i class="fa fa-chevron-right"></i></button>
+          <div class="submenu" id="submenu-gym">
+            <button data-view="gym_all"><i class="fa fa-list"></i> All Debits</button>
+            <button data-view="gym_add"><i class="fa fa-plus-circle"></i> Add New</button>
+          </div>
+        </div>
+
+        <!-- NEW: Cash Bar -->
+        <div class="nav-item">
+          <button data-toggle="cashbar"><span><i class="fa fa-cash-register"></i> Cash Bar</span><i class="fa fa-chevron-right"></i></button>
+          <div class="submenu" id="submenu-cashbar">
+            <button data-view="cashbar_all"><i class="fa fa-list"></i> All Records</button>
+            <button data-view="cashbar_add"><i class="fa fa-plus-circle"></i> Add New</button>
+          </div>
+        </div>
+        <!-- NEW: Cash Box -->
+        <div class="nav-item">
+          <button data-toggle="cashbox"><span><i class="fa fa-box"></i> Cash Box</span><i class="fa fa-chevron-right"></i></button>
+          <div class="submenu" id="submenu-cashbox">
+            <button data-view="cashbox_all"><i class="fa fa-list"></i> All Records</button>
+            <button data-view="cashbox_add"><i class="fa fa-plus-circle"></i> Add New</button>
+          </div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.1);margin:12px 0">
+        <button id="importBtn" style="padding:10px 16px;text-align:left;background:transparent;border:none;color:white;cursor:pointer"><i class="fa fa-file-import"></i> Import JSON</button>
+        <button id="exportJsonBtn" style="padding:10px 16px;text-align:left;background:transparent;border:none;color:white;cursor:pointer"><i class="fa fa-file-export"></i> Export JSON</button>
+        <button id="clearAllBtn" style="padding:10px 16px;text-align:left;background:transparent;border:none;color:white;cursor:pointer"><i class="fa fa-trash"></i> Clear All Data</button>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <header class="header">
+        <div style="font-weight:700">Withdrawals Tracking System</div>
+        <div class="muted">Local (offline) • Professional UI</div>
+      </header>
+      <div class="container" id="appContainer"></div>
+      <footer>Data saved to your browser (localStorage). Use Export buttons for backups.</footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+/* ================= Storage & helpers ================= */
+const STORAGE_KEY = 'dtm_v11_offline_full';
+function load(){
+  try{
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+      members:[], withdrawals:[], gymDebits:[],
+      entries:[],            // Cash Bar
+      cashBoxEntries:[]      // Cash Box
+    };
+  }catch(e){
+    return {members:[],withdrawals:[],gymDebits:[],entries:[],cashBoxEntries:[]};
+  }
+}
+function save(s){ localStorage.setItem(STORAGE_KEY, JSON.stringify(s)) }
+function uid(prefix='id'){ return prefix + '_' + Math.random().toString(36).slice(2,9) }
+function fmt(n){
+  const x = Number(n||0);
+  return isFinite(x)
+    ? x.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})
+    : '0.00';
+}
+function escapeHtml(s){ return (s||'').toString().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;') }
+function isoToday(){ return new Date().toISOString().slice(0,10) }
+function ym(dt){ return (dt||'').slice(0,7) } // YYYY-MM
+function isMonday(iso){ const d=new Date(iso+'T00:00:00'); return d.getDay()===1 }
+let state = load();
+
+const app = document.getElementById('appContainer');
+const toaster = document.getElementById('toast');
+
+function toast(msg,type='info',ms=2200){
+  const d=document.createElement('div'); d.className='t '+type; d.textContent=msg; toaster.appendChild(d);
+  setTimeout(()=>{ d.style.transform='translateY(10px)'; d.style.opacity='0'; }, ms-400);
+  setTimeout(()=> d.remove(), ms);
+}
+
+/* ================= Sidebar behavior ================= */
+/* ================= Sidebar behavior (Professional Accordion Style) ================= */
+/* ================= Sidebar behavior (Smart Close Only on Submenu Click) ================= */
+const nav = document.getElementById('nav');
+let currentView = 'dashboard';
+
+nav.addEventListener('click', e=>{
+  const btn = e.target.closest('button');
+  if(!btn) return;
+
+  const toggle = btn.dataset.toggle;
+  const view = btn.dataset.view;
+
+  // If clicking a main toggle (like Gym Debits)
+  if(toggle){
+    const submenu = document.getElementById('submenu-' + toggle);
+    const isOpen = submenu.classList.contains('open');
+
+    // Toggle only this one (don’t close others)
+    if(isOpen) {
+      submenu.classList.remove('open');
+      const chev = btn.querySelector('.fa-chevron-down');
+      if(chev) chev.classList.replace('fa-chevron-down', 'fa-chevron-right');
+    } else {
+      submenu.classList.add('open');
+      const chev = btn.querySelector('.fa-chevron-right');
+      if(chev) chev.classList.replace('fa-chevron-right', 'fa-chevron-down');
+    }
+    return;
+  }
+
+  // If clicking an inner item (like Add Debit)
+  if(view){
+    // Highlight current
+    document.querySelectorAll('.submenu button').forEach(b=> b.classList.remove('active'));
+    btn.classList.add('active');
+
+    // Close all other submenus except parent of this
+    const parentSub = btn.closest('.submenu');
+    document.querySelectorAll('.submenu').forEach(s=>{
+      if(s !== parentSub) s.classList.remove('open');
+    });
+
+    // Update chevrons
+    document.querySelectorAll('[data-toggle]').forEach(mainBtn=>{
+      const sub = document.getElementById('submenu-' + mainBtn.dataset.toggle);
+      const chev = mainBtn.querySelector('.fa-chevron-right, .fa-chevron-down');
+      if(chev){
+        if(sub && sub.classList.contains('open')){
+          chev.classList.replace('fa-chevron-right', 'fa-chevron-down');
+        } else {
+          chev.classList.replace('fa-chevron-down', 'fa-chevron-right');
+        }
+      }
+    });
+
+    // Render page
+    currentView = view;
+    render();
+  }
+});
+
+
+/* ================= Global Import/Export/Clear ================= */
+document.getElementById('exportJsonBtn').onclick = ()=>{
+  const a = document.createElement('a');
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  a.href = URL.createObjectURL(blob);
+  a.download = `fitness-one-gym-backup-${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.json`;
+  a.click();
+  toast('JSON exported','success');
+};
+document.getElementById('importBtn').onclick = ()=>{
+  const txt = prompt('Paste JSON data to import (will merge):');
+  if(!txt) return;
+  try{
+    const p = JSON.parse(txt);
+    state.members = [...state.members, ...(p.members||[])];
+    state.withdrawals = [...state.withdrawals, ...(p.withdrawals||p.debits||[])];
+    state.gymDebits = [...state.gymDebits, ...(p.gymDebits||[])];
+    state.entries = [...state.entries, ...(p.entries||[])];
+    state.cashBoxEntries = [...state.cashBoxEntries, ...(p.cashBoxEntries||[])];
+    save(state);
+    toast('Data imported successfully','success'); render();
+  }catch(err){ console.error(err); toast('Invalid JSON','error'); }
+};
+document.getElementById('clearAllBtn').onclick = ()=>{
+  if(!confirm('Clear ALL data?')) return;
+  state = {members:[],withdrawals:[],gymDebits:[],entries:[],cashBoxEntries:[]};
+  save(state); toast('All data cleared','info'); render();
+};
+
+/* ================= Sorting & pagination ================= */
+function sortRows(rows, key, dir, custom){
+  const arr=[...rows];
+  const cmp = (a,b)=>{
+    const va = custom? custom(a,key): a[key];
+    const vb = custom? custom(b,key): b[key];
+    if(va==null && vb==null) return 0;
+    if(va==null) return 1;
+    if(vb==null) return -1;
+    if(typeof va==='number' && typeof vb==='number') return va - vb;
+    const sa = (''+va).toLowerCase(); const sb = (''+vb).toLowerCase();
+    if(sa<sb) return -1; if(sa>sb) return 1; return 0;
+  };
+  arr.sort(cmp);
+  if(dir==='desc') arr.reverse();
+  return arr;
+}
+function paginate(rows, page, pageSize){
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total/pageSize));
+  const p = Math.min(pages, Math.max(1, page));
+  const start = (p-1)*pageSize;
+  return { rows: rows.slice(start, start+pageSize), page:p, pages, total };
+}
+function renderPager(container, page, pages, onChange){
+  const div=document.createElement('div'); div.className='pagination';
+  const prev=document.createElement('button'); prev.className='btn ghost'; prev.textContent='Prev'; prev.disabled=page<=1;
+  const next=document.createElement('button'); next.className='btn ghost'; next.textContent='Next'; next.disabled=page>=pages;
+  const info=document.createElement('span'); info.textContent=`Page ${page} of ${pages}`;
+  prev.onclick=()=> onChange(page-1);
+  next.onclick=()=> onChange(page+1);
+  div.appendChild(prev); div.appendChild(info); div.appendChild(next);
+  container.appendChild(div);
+}
+
+/* ================= Dashboard ================= */
+function renderDashboard(){
+  const today = new Date();
+  const monthIso = new Date().toISOString().slice(0,7);
+  const totalMembers = state.members.length;
+
+  // Withdrawals monthly total (current month)
+  const monthTotal = buildReportRows(monthIso).reduce((s,r)=> s + Number(r.total||0), 0);
+
+  // Yearly monthly totals for chart
+  const year = today.getFullYear();
+  const monthly = Array.from({length:12}, (_,i)=> ({m:i+1, total:0}));
+  state.withdrawals.forEach(w=>{
+    const d = new Date(w.date);
+    if(d.getFullYear()===year){ monthly[d.getMonth()].total += Number(w.amount)||0; }
+  });
+
+  app.innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><div class="title">Total Members</div><div class="value">${totalMembers}</div></div>
+      <div class="kpi"><div class="title">Withdrawals (${monthIso})</div><div class="value">${fmt(monthTotal)}</div></div>
+      <div class="kpi"><div class="title">Cash Bar Records</div><div class="value">${state.entries.length}</div></div>
+      <div class="kpi"><div class="title">Cash Box Records</div><div class="value">${state.cashBoxEntries.length}</div></div>
+    </div>
+    <div class="chartWrap" style="margin-top:12px">
+      <h3 style="margin:0 0 8px 0">Withdrawals by Month (${year})</h3>
+      <canvas id="barChart" height="140"></canvas>
+    </div>
+  `;
+  drawBarChart('barChart', monthly.map(x=>x.total));
+}
+function drawBarChart(canvasId, data){
+  const c = document.getElementById(canvasId);
+  const ctx = c.getContext('2d');
+  const W = c.width = c.clientWidth;
+  const H = c.height;
+  ctx.clearRect(0,0,W,H);
+  const pad = 24;
+  const innerW = W - pad*2, innerH = H - pad*2;
+  const maxV = Math.max(10, Math.max(...data));
+  const barW = innerW / data.length * 0.7;
+  const gap = innerW / data.length * 0.3;
+  ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad, H-pad); ctx.lineTo(W-pad, H-pad); ctx.stroke();
+  ctx.fillStyle = '#1c7ed6';
+  data.forEach((v,i)=>{
+    const x = pad + i*(barW+gap) + gap/2;
+    const h = (v / maxV) * (innerH-10);
+    const y = H - pad - h;
+    ctx.fillRect(x, y, barW, h);
+  });
+  ctx.fillStyle = '#6b7280'; ctx.font = '12px Inter, Arial';
+  const months = ['J','F','M','A','M','J','J','A','S','O','N','D'];
+  months.forEach((m,i)=>{
+    const x = pad + i*(barW+gap) + gap/2 + barW/2;
+    ctx.textAlign='center'; ctx.fillText(m, x, H-8);
+  });
+}
+
+/* ================= Members (v10) ================= */
+function renderMembersList(){
+  app.innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><h3>Members</h3><div class="muted small">All members</div></div>
+        <button class="btn primary" id="goAddMember"><i class="fa fa-plus"></i> Add Member</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row"><input id="memberSearch" placeholder="Search name or phone..." /></div>
+      <div id="membersTable" style="margin-top:10px"></div>
+      <div id="membersPager"></div>
+    </div>
+  `;
+  document.getElementById('goAddMember').onclick=()=>{ setActive('members_add'); };
+
+  const tableDiv = document.getElementById('membersTable');
+  const pagerDiv = document.getElementById('membersPager');
+  const search = document.getElementById('memberSearch');
+  let sortKey='name', sortDir='asc', page=1, pageSize=10;
+
+  function refreshList(){
+    const q = (search.value||'').toLowerCase();
+    let rows = state.members.filter(m=> m.name.toLowerCase().includes(q) || (m.phone||'').includes(q));
+    rows = sortRows(rows, sortKey, sortDir);
+    const pg = paginate(rows, page, pageSize);
+    page = pg.page;
+    if(pg.rows.length===0){ tableDiv.innerHTML = '<div class="empty">No members yet.</div>'; pagerDiv.innerHTML=''; return; }
+    let html = '<table><thead><tr>';
+    const headers=[['#','nosort'],['Name','name'],['Phone','phone'],['Notes','nosort'],['Actions','nosort']];
+    headers.forEach(([label,key])=>{
+      const cls = key==='nosort' ? 'nosort' : (sortKey===key ? ('sort-'+sortDir) : '');
+      html += `<th class="${cls}" data-key="${key}">${label}</th>`;
+    });
+    html += '</tr></thead><tbody>';
+    pg.rows.forEach((m,idx)=>{
+      const seq=(pg.page-1)*pageSize + idx + 1;
+      html += `<tr><td>${seq}</td><td>${escapeHtml(m.name)}</td><td>${escapeHtml(m.phone||'-')}</td><td>${escapeHtml(m.notes||'-')}</td>
+        <td class="actions">
+          <button class="btn ghost" data-edit="${m.id}">Edit</button>
+          <button class="btn danger" data-del="${m.id}">Delete</button>
+        </td></tr>`;
+    });
+    html += '</tbody></table>';
+    tableDiv.innerHTML = html;
+    tableDiv.querySelectorAll('th').forEach(th=>{
+      const key=th.dataset.key; if(!key || key==='nosort') return;
+      th.onclick=()=>{ if(sortKey===key){ sortDir = (sortDir==='asc'?'desc':'asc'); } else { sortKey=key; sortDir='asc'; } refreshList(); };
+    });
+    tableDiv.querySelectorAll('[data-del]').forEach(b=> b.onclick=()=>{
+      const id=b.dataset.del; if(!confirm('Delete this member and their withdrawals?')) return;
+      state.members = state.members.filter(x=> x.id!==id);
+      state.withdrawals = state.withdrawals.filter(w=> w.memberId!==id);
+      save(state); toast('Member deleted','info'); refreshList();
+    });
+    tableDiv.querySelectorAll('[data-edit]').forEach(b=> b.onclick=()=>{
+      const id=b.dataset.edit; const m=state.members.find(x=>x.id===id); showMemberForm(m, refreshList);
+    });
+
+    pagerDiv.innerHTML='';
+    renderPager(pagerDiv, pg.page, pg.pages, p=>{ page=p; refreshList(); });
+  }
+  search.addEventListener('input', ()=>{ page=1; refreshList(); });
+  refreshList();
+}
+function renderMembersAdd(){
+  app.innerHTML = `
+    <div class="card">
+      <h3>Add Member</h3>
+      <div class="row" style="margin-top:12px">
+        <div class="col">
+          <label>Full Name</label>
+          <input id="m_name" placeholder="Full name"/>
+          <div class="error" id="m_name_err" style="display:none">Name is required</div>
+        </div>
+        <div class="col">
+          <label>Phone Number</label>
+          <input id="m_phone" placeholder="Phone (optional)"/>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="col"><label>Notes</label><input id="m_notes" placeholder="Notes (optional)"/></div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" id="m_cancel">Cancel</button>
+        <button class="btn primary" id="m_add">Save</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('m_cancel').onclick=()=>{ setActive('members_all'); };
+  const nameEl=document.getElementById('m_name'), nameErr=document.getElementById('m_name_err');
+  document.getElementById('m_add').onclick=()=>{
+    const name=nameEl.value.trim(); const phone=document.getElementById('m_phone').value.trim(); const notes=document.getElementById('m_notes').value.trim();
+    if(!name){ nameEl.classList.add('invalid'); nameErr.style.display='block'; toast('Fix errors before saving','error'); return; }
+    const dup = state.members.find(m=> m.name.toLowerCase()===name.toLowerCase() && (m.phone||'')===phone);
+    if(dup){ toast('Member already exists','error'); return; }
+    state.members.push({ id: uid('m'), name, phone, notes, createdAt: new Date().toISOString() });
+    save(state); toast('Member added','success'); setActive('members_all');
+  };
+  nameEl.oninput=()=>{ nameEl.classList.remove('invalid'); nameErr.style.display='none'; }
+}
+function showMemberForm(member,onDone){
+  const modal = document.createElement('div');
+  modal.className='modal';
+  modal.innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header">Edit Member</div>
+      <div class="modal-body">
+        <div class="row" style="margin-top:6px">
+          <div class="col"><label>Full Name</label><input id="mf_name" value="${escapeHtml(member.name)}" /></div>
+          <div class="col"><label>Phone</label><input id="mf_phone" value="${escapeHtml(member.phone||'')}" /></div>
+        </div>
+        <div class="row" style="margin-top:12px"><div class="col"><label>Notes</label><input id="mf_notes" value="${escapeHtml(member.notes||'')}" /></div></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn ghost" id="mf_cancel">Cancel</button>
+        <button class="btn primary" id="mf_save">Save</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  modal.querySelector('#mf_cancel').onclick = ()=> modal.remove();
+  modal.querySelector('#mf_save').onclick = ()=>{
+    member.name = modal.querySelector('#mf_name').value.trim();
+    member.phone = modal.querySelector('#mf_phone').value.trim();
+    member.notes = modal.querySelector('#mf_notes').value.trim();
+    save(state); modal.remove(); toast('Member updated','success'); onDone && onDone();
+  };
+}
+
+/* ================= Withdrawals (v10) ================= */
+function renderWithdrawals(){
+  app.innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><h3>Record Withdrawals</h3><div class="muted small">Add an amount for a member</div></div>
+        <div class="row"><button class="btn primary" id="exportAll">Export CSV</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div class="col" style="flex:2">
+          <select id="selMember"><option value="">-- Select Member --</option></select>
+          <div class="error" id="w_member_err" style="display:none">Select a member</div>
+        </div>
+        <div class="col">
+          <input id="amt" placeholder="Amount" />
+          <div class="error" id="w_amt_err" style="display:none">Enter a valid amount</div>
+        </div>
+        <div class="col"><input id="note" placeholder="Note (optional)" /></div>
+        <div style="width:170px"><input id="date" type="date" /></div>
+        <div><button class="btn primary" id="addWithdrawalBtn">Add</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row"><input id="withdrawalSearch" placeholder="Filter member name..." /></div>
+      <div id="withdrawalsTable" style="margin-top:10px"></div>
+      <div id="withdrawalsPager"></div>
+    </div>
+  `;
+  const sel = document.getElementById('selMember');
+  sel.innerHTML = '<option value="">-- Select Member --</option>' + state.members.map(m=>`<option value="${m.id}">${escapeHtml(m.name)}${m.phone?` (${escapeHtml(m.phone)})`:''}</option>`).join('');
+  document.getElementById('date').value = isoToday();
+  const amtEl=document.getElementById('amt'), amtErr=document.getElementById('w_amt_err'), memErr=document.getElementById('w_member_err');
+
+  document.getElementById('addWithdrawalBtn').addEventListener('click', ()=>{
+    const memberId = sel.value;
+    const amount = amtEl.value.trim();
+    const note = document.getElementById('note').value.trim();
+    const date = document.getElementById('date').value;
+    let valid=true;
+    if(!memberId){ memErr.style.display='block'; valid=false; } else { memErr.style.display='none'; }
+    if(!amount || isNaN(Number(amount))){ amtEl.classList.add('invalid'); amtErr.style.display='block'; valid=false; } else { amtEl.classList.remove('invalid'); amtErr.style.display='none'; }
+    if(!valid){ toast('Fix errors before saving','error'); return; }
+    state.withdrawals.push({ id: uid('w'), memberId, amount: Number(amount), note, date });
+    save(state);
+    amtEl.value=''; document.getElementById('note').value='';
+    toast('Withdrawal added','success');
+    renderWithdrawals();
+  });
+
+  document.getElementById('exportAll').addEventListener('click', ()=>{
+    const csv = exportAllWithdrawalsCsv();
+    downloadCsv(csv, 'withdrawals.csv');
+  });
+
+  const tableDiv = document.getElementById('withdrawalsTable');
+  const pagerDiv = document.getElementById('withdrawalsPager');
+  const search = document.getElementById('withdrawalSearch');
+  let sortKey='date', sortDir='desc', page=1, pageSize=10;
+
+  function refresh(){
+    const q = (search.value||'').toLowerCase();
+    let rows = [...state.withdrawals].map(w=> ({...w, memberName:(state.members.find(x=>x.id===w.memberId)||{}).name||'Unknown'}));
+    rows = rows.filter(d => (d.memberName||'').toLowerCase().includes(q));
+    rows = sortRows(rows, sortKey, sortDir);
+    const pg = paginate(rows, page, pageSize);
+    page = pg.page;
+
+    if(pg.rows.length===0){ tableDiv.innerHTML = '<div class="empty">No withdrawals recorded yet.</div>'; pagerDiv.innerHTML=''; return; }
+    let html = '<table><thead><tr>';
+    const headers=[['#','nosort'],['Date','date'],['Member','memberName'],['Amount','amount'],['Note','nosort'],['Action','nosort']];
+    headers.forEach(([label,key])=>{
+      const cls = key==='nosort' ? 'nosort' : (sortKey===key ? ('sort-'+sortDir) : '');
+      html += `<th class="${cls}" data-key="${key}">${label}</th>`;
+    });
+    html += '</tr></thead><tbody>';
+    pg.rows.forEach((d,idx)=>{
+      const seq=(pg.page-1)*pageSize + idx + 1;
+      html += `<tr><td>${seq}</td><td>${d.date}</td><td>${escapeHtml(d.memberName)}</td><td>${fmt(d.amount)}</td><td>${escapeHtml(d.note||'-')}</td>
+        <td class="actions"><button class="btn danger" data-del="${d.id}">Delete</button></td></tr>`;
+    });
+    html += '</tbody></table>';
+    tableDiv.innerHTML = html;
+    tableDiv.querySelectorAll('th').forEach(th=>{
+      const key=th.dataset.key; if(!key || key==='nosort') return;
+      th.onclick=()=>{ if(sortKey===key){ sortDir = (sortDir==='asc'?'desc':'asc'); } else { sortKey=key; sortDir='asc'; } refresh(); };
+    });
+    tableDiv.querySelectorAll('[data-del]').forEach(b=> b.onclick=()=>{
+      const id=b.dataset.del; if(!confirm('Delete this withdrawal?')) return;
+      state.withdrawals = state.withdrawals.filter(x=> x.id!==id); save(state); toast('Withdrawal deleted','info'); refresh();
+    });
+
+    pagerDiv.innerHTML='';
+    renderPager(pagerDiv, pg.page, pg.pages, p=>{ page=p; refresh(); });
+  }
+  search.addEventListener('input', ()=>{ page=1; refresh(); });
+  refresh();
+}
+function exportAllWithdrawalsCsv(){
+  let csv = 'Date,Member,Phone,Amount,Note\n';
+  const byDate = [...state.withdrawals].sort((a,b)=> new Date(b.date)-new Date(a.date));
+  for(const d of byDate){
+    const m = state.members.find(x=>x.id===d.memberId) || {};
+    csv += `${d.date},"${(m.name||'Unknown').replace(/"/g,'""')}","${(m.phone||'').replace(/"/g,'""')}",${fmt(d.amount)},"${(d.note||'').replace(/"/g,'""')}"\n`;
+  }
+  return csv;
+}
+function downloadCsv(content, filename){
+  const blob = new Blob([content], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+/* ================= Withdrawals Report helpers (for dashboard) ================= */
+function buildReportRows(monthIso){
+  const [y,m] = (monthIso||new Date().toISOString().slice(0,7)).split('-').map(Number);
+  const start = new Date(y, m-1, 1);
+  const end = new Date(y, m, 1);
+  const totals = {};
+  state.withdrawals.forEach(d=>{
+    const dt = new Date(d.date);
+    if(dt>=start && dt<end){ totals[d.memberId] = (totals[d.memberId]||0) + Number(d.amount) }
+  });
+  const rows = state.members.map(mb=> ({ id:mb.id, name:mb.name, phone:mb.phone, total: totals[mb.id]||0 }));
+  rows.sort((a,b)=> b.total - a.total);
+  return rows;
+}
+
+/* ================= Gym Debits (v10) ================= */
+function renderGymList(){
+  app.innerHTML = `
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center">
+      <div><h3>Gym Debits</h3><div class="muted small">All subscriptions</div></div>
+      <div class="row">
+        <button class="btn primary" id="goAddGym"><i class="fa fa-plus"></i> Add New</button>
+        <button class="btn ghost" id="g_export">Export CSV</button>
+        <button class="btn ghost" id="g_pdf">Export PDF</button>
+      </div>
+    </div></div>
+    <div class="card">
+      <div class="row"><input id="g_search" placeholder="Search by name or phone..." style="flex:1"/></div>
+      <div id="gymTable" style="margin-top:12px"></div>
+      <div id="gymPager"></div>
+    </div>
+  `;
+  document.getElementById('goAddGym').onclick=()=>{ setActive('gym_add'); };
+  document.getElementById('g_export').onclick = ()=>{
+    let csv = 'Name,Phone,Amount,Start,End,Notes,Status\n';
+    state.gymDebits.forEach(r=>{
+      csv += `"${r.name.replace(/"/g,'""')}","${(r.phone||'').replace(/"/g,'""')}",${fmt(r.amount)},${r.start},${r.end},"${(r.notes||'').replace(/"/g,'""')}",${statusLabel(r.end)}\n`;
+    });
+    downloadCsv(csv, 'gym_debits.csv');
+  };
+document.getElementById('g_pdf').onclick = ()=> {
+  exportGymDebitsPdf();
+};
+
+
+  const search = document.getElementById('g_search');
+  const tableDiv = document.getElementById('gymTable');
+  const pagerDiv = document.getElementById('gymPager');
+  let sortKey='name', sortDir='asc', page=1, pageSize=10;
+
+  function refresh(){
+    const q = (search.value||'').toLowerCase();
+    let rows = state.gymDebits.filter(r=> r.name.toLowerCase().includes(q) || (r.phone||'').includes(q));
+    rows = rows.map(r=> ({...r, status:statusLabel(r.end)}));
+    rows = sortRows(rows, sortKey, sortDir);
+    const pg = paginate(rows, page, pageSize); page = pg.page;
+
+    if(pg.rows.length===0){ tableDiv.innerHTML='<div class="empty">No subscriptions</div>'; pagerDiv.innerHTML=''; return; }
+    let html = '<table><thead><tr>';
+    const headers=[['#','nosort'],['Name','name'],['Phone','phone'],['Amount','amount'],['Start','start'],['End','end'],['Notes','nosort'],['Status','status'],['Actions','nosort']];
+    headers.forEach(([label,key])=>{
+      const cls = key==='nosort' ? 'nosort' : (sortKey===key ? ('sort-'+sortDir) : '');
+      html += `<th class="${cls}" data-key="${key}">${label}</th>`;
+    });
+    html += '</tr></thead><tbody>';
+    pg.rows.forEach((r,idx)=>{
+      const seq=(pg.page-1)*pageSize + idx + 1;
+      html += `<tr>
+        <td>${seq}</td>
+        <td>${escapeHtml(r.name)}</td>
+        <td>${escapeHtml(r.phone||'-')}</td>
+        <td>${fmt(r.amount)}</td>
+        <td>${r.start}</td>
+        <td>${r.end}</td>
+        <td>${escapeHtml(r.notes||'-')}</td>
+        <td class="status ${statusClass(r.end)}">${statusLabel(r.end)}</td>
+        <td class="actions">
+          <button class="btn ghost" data-edit="${r.id}">Edit</button>
+          <button class="btn danger" data-del="${r.id}">Delete</button>
+        </td></tr>`;
+    });
+    html += '</tbody></table>';
+    tableDiv.innerHTML = html;
+    tableDiv.querySelectorAll('th').forEach(th=>{
+      const key=th.dataset.key; if(!key || key==='nosort') return;
+      th.onclick=()=>{ if(sortKey===key){ sortDir = (sortDir==='asc'?'desc':'asc'); } else { sortKey=key; sortDir='asc'; } refresh(); };
+    });
+    tableDiv.querySelectorAll('[data-del]').forEach(b=> b.onclick=()=>{
+      const id=b.dataset.del; if(!confirm('Delete this subscription?')) return;
+      state.gymDebits=state.gymDebits.filter(x=>x.id!==id); save(state); toast('Subscription deleted','info'); refresh();
+    });
+    tableDiv.querySelectorAll('[data-edit]').forEach(b=> b.onclick=()=>{
+      const id=b.dataset.edit; const item=state.gymDebits.find(x=>x.id===id); showGymEditForm(item, refresh);
+    });
+
+    pagerDiv.innerHTML='';
+    renderPager(pagerDiv, pg.page, pg.pages, p=>{ page=p; refresh(); });
+  }
+  search.addEventListener('input', ()=>{ page=1; refresh(); });
+  refresh();
+}
+function exportGymDebitsPdf() {
+  const rows = state.gymDebits || [];
+  const now = new Date();
+  const monthStr = now.toISOString().slice(0, 7); // YYYY-MM
+  const generatedAt = now.toLocaleString();
+
+  const rowsHtml = rows.map((r, i) => {
+    return `
+      <tr>
+        <td class="col-num">${i + 1}</td>
+        <td class="col-name">${escapeHtml(r.name)}</td>
+        <td class="col-phone">${escapeHtml(r.phone || '-')}</td>
+        <td class="col-amount">${fmt(r.amount)}</td>
+        <td class="col-start">${r.start}</td>
+        <td class="col-end">${r.end}</td>
+        <td class="col-notes">${escapeHtml(r.notes || '-')}</td>
+      </tr>`;
+  }).join('');
+
+  const html = `
+    <!doctype html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Gym Debits Report</title>
+      <style>
+        @page { size: A4 portrait; margin: 10mm; }
+        html, body {
+          font-family: "Segoe UI", Inter, Arial, sans-serif;
+          color: #222;
+          background: #ffffff;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        * { box-sizing: border-box; }
+
+        .wrap {
+          border: 1px solid #f3d64c;
+          border-radius: 10px;
+          padding: 14px 16px;
+          background: #fffef8;
+        }
+        h1 {
+          margin: 0 0 4px 0;
+          font-size: 18px;
+          color: #1c3879;
+        }
+        .sub {
+          font-size: 12px;
+          color: #555;
+          margin-bottom: 10px;
+        }
+
+        table {
+          width: 100%;
+          border-collapse: collapse;
+          table-layout: fixed;
+          font-size: 11px;
+          line-height: 1.25;
+        }
+        thead { display: table-header-group; }
+        tfoot { display: table-footer-group; }
+        tr { page-break-inside: avoid; }
+
+        th, td {
+          border: 1px solid #f3d64c;
+          padding: 4px 6px;
+          text-align: center;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        th {
+          background: #fff5c2;
+          color: #333;
+          font-weight: 600;
+        }
+        tbody tr:nth-child(even) td { background: #fffef6; }
+
+        /* ==== column widths (100% total) ==== */
+        .col-num     { width: 5%; }
+        .col-name    { width: 26%; text-align: left; white-space: normal; }
+        .col-phone   { width: 14%; white-space: normal; }
+        .col-amount  { width: 8%; }
+        .col-start   { width: 14%; }
+        .col-end     { width: 14%; }
+        .col-notes   { width: 19%; text-align: left; white-space: normal; }
+
+        footer {
+          text-align: center;
+          font-size: 11px;
+          color: #555;
+          margin-top: 8px;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="wrap">
+        <h1>Gym Debits Report</h1>
+        <div class="sub">
+          Month: ${monthStr} — Generated: ${generatedAt}
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th class="col-num">#</th>
+              <th class="col-name">Name</th>
+              <th class="col-phone">Phone</th>
+              <th class="col-amount">Amount</th>
+              <th class="col-start">Start</th>
+              <th class="col-end">End</th>
+              <th class="col-notes">Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+
+      <footer>
+        Fitness One Gym — Gym Debits • ${generatedAt}
+      </footer>
+    </body>
+    </html>
+  `;
+
+  const w = window.open('', '_blank');
+  if (!w) {
+    alert('Pop-up blocked. Allow pop-ups to print.');
+    return;
+  }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 600);
+}
+
+
+function renderGymAdd(){
+  app.innerHTML = `
+    <div class="card">
+      <h3>Add Gym Debit</h3>
+      <div class="row" style="margin-top:12px">
+        <div class="col"><label>Full Name</label><input id="g_name"/></div>
+        <div class="col"><label>Phone Number</label><input id="g_phone"/></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="col"><label>Amount</label><input id="g_amount" type="number"/></div>
+        <div class="col"><label>Notes</label><input id="g_notes"/></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="col"><label>Start Date</label><input id="g_start" type="date"/></div>
+        <div class="col"><label>End Date</label><input id="g_end" type="date"/></div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" id="g_cancel">Cancel</button>
+        <button class="btn primary" id="g_add">Save</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('g_cancel').onclick=()=>{ setActive('gym_all'); };
+  document.getElementById('g_add').onclick = ()=>{
+    const name = document.getElementById('g_name').value.trim();
+    const phone = document.getElementById('g_phone').value.trim();
+    const amount = Number(document.getElementById('g_amount').value);
+    const notes = document.getElementById('g_notes').value.trim();
+    const start = document.getElementById('g_start').value;
+    const end = document.getElementById('g_end').value;
+    if(!name || !amount || !start || !end){ toast('Fill all required fields','error'); return; }
+    state.gymDebits.push({id:uid('g'),name,phone,amount,notes,start,end});
+    save(state); toast('Gym debit added','success'); setActive('gym_all');
+  };
+}
+function showGymEditForm(item, onDone){
+  const modal = document.createElement('div');
+  modal.className='modal';
+  modal.innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header">Edit Gym Debit</div>
+      <div class="modal-body">
+        <div class="row" style="margin-top:12px">
+          <div class="col"><label>Full Name</label><input id="eg_name" value="${escapeHtml(item.name)}"/></div>
+          <div class="col"><label>Phone Number</label><input id="eg_phone" value="${escapeHtml(item.phone||'')}"/></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div class="col"><label>Amount</label><input id="eg_amount" type="number" value="${item.amount}"/></div>
+          <div class="col"><label>Notes</label><input id="eg_notes" value="${escapeHtml(item.notes||'')}"/></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div class="col"><label>Start Date</label><input id="eg_start" type="date" value="${item.start}"/></div>
+          <div class="col"><label>End Date</label><input id="eg_end" type="date" value="${item.end}"/></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn ghost" id="eg_cancel">Cancel</button>
+        <button class="btn primary" id="eg_save">Save</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.querySelector('#eg_cancel').onclick = ()=> modal.remove();
+  modal.querySelector('#eg_save').onclick = ()=>{
+    const name = modal.querySelector('#eg_name').value.trim();
+    const phone = modal.querySelector('#eg_phone').value.trim();
+    const amount = Number(modal.querySelector('#eg_amount').value);
+    const notes = modal.querySelector('#eg_notes').value.trim();
+    const start = modal.querySelector('#eg_start').value;
+    const end = modal.querySelector('#eg_end').value;
+    if(!name || isNaN(amount) || !start || !end){ toast('Fill required fields','error'); return; }
+    state.gymDebits = state.gymDebits.map(x => x.id===item.id ? {...x, name, phone, amount, notes, start, end} : x);
+    save(state); modal.remove(); toast('Subscription updated','success'); onDone && onDone();
+  };
+}
+function statusLabel(endDate){ return new Date(endDate)>=new Date()? 'Active':'Expired'; }
+function statusClass(endDate){ return new Date(endDate)>=new Date()? 'active':'expired'; }
+
+/* =================== CASH BAR =================== */
+/* Data shape in JSON (compatible with your old backup):
+  entries: [{ id, date, totalBox, withdraw, note }]
+  Left is calculated: totalBox - withdraw
+*/
+/* =================== CASH BAR =================== */
+/* Data shape in JSON:
+   entries: [{ id, date, totalBox, withdraw, note }]
+   Left is calculated: totalBox - withdraw
+*/
+function renderCashBarAll(){
+  // Remember last selected month so it persists
+  let month = state.lastCashBarMonth || new Date().toISOString().slice(0,7);
+  const appDiv = document.getElementById('appContainer');
+
+  // Aggregate rows for this month
+  const monthRows = state.entries.filter(r => ym(r.date) === month);
+  const mTotal = monthRows.reduce((s,r)=> s + Number(r.totalBox||0), 0);
+  const mWithdraw = monthRows.reduce((s,r)=> s + Number(r.withdraw||0), 0);
+  const mLeft = mTotal - mWithdraw;
+
+
+  appDiv.innerHTML = `
+    <div class="card">
+      <h3>Cash Bar</h3>
+      <div class="row" style="margin-bottom:12px">
+        <div class="col"><input id="cb_month" type="month" value="${month}"></div>
+        <div class="col" style="text-align:right">
+          <button class="btn primary" id="cb_expCsv">Export CSV</button>
+          <button class="btn ghost" id="cb_expPdf">Export PDF</button>
+        </div>
+      </div>
+      <div class="kpis" style="margin-bottom:12px">
+        <div class="kpi"><div class="title">Total Box</div><div class="value">${fmt(mTotal)}</div></div>
+        <div class="kpi"><div class="title">Withdraw</div><div class="value">${fmt(mWithdraw)}</div></div>
+        <div class="kpi"><div class="title">Left</div><div class="value">${fmt(mLeft)}</div></div>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead><tr><th>#</th><th>Date</th><th>Total Box</th><th>Withdraw</th><th>Left</th><th>Note</th></tr></thead>
+          <tbody>
+            ${monthRows.map((r,i)=>{
+              const left = Number(r.totalBox||0) - Number(r.withdraw||0);
+              return `<tr><td>${i+1}</td><td>${r.date}</td><td>${fmt(r.totalBox)}</td><td>${fmt(r.withdraw)}</td><td>${fmt(left)}</td><td>${escapeHtml(r.note||'')}</td></tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+    document.getElementById('cb_expCsv').onclick = ()=> exportCashBarCsv(month);
+document.getElementById('cb_expPdf').onclick = ()=> exportCashBarPdf(month);
+  
+  // Month selector
+document.getElementById('cb_month').onchange = e=>{
+  const val = e.target.value;
+  state.lastCashBarMonth = val; // optional
+    save(state);
+  renderCashBarAll();
+};
+
+
+  // Export handlers
+  document.getElementById('cb_expCsv').onclick = ()=>{
+    let csv = 'Date,Total Box,Withdraw,Left,Note\n';
+    monthRows.forEach(r=>{
+      const left = Number(r.totalBox||0) - Number(r.withdraw||0);
+      csv += `${r.date},${fmt(r.totalBox)},${fmt(r.withdraw)},${fmt(left)},"${(r.note||'').replace(/"/g,'""')}"\n`;
+    });
+    downloadCsv(csv,`cashbar-${month}.csv`);
+  };
+  document.getElementById('cb_expPdf').onclick = ()=>{
+    const html = `<h2>Cash Bar Report (${month})</h2>
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
+      <thead><tr><th>#</th><th>Date</th><th>Total Box</th><th>Withdraw</th><th>Left</th><th>Note</th></tr></thead>
+      <tbody>
+      ${monthRows.map((r,i)=>`<tr><td>${i+1}</td><td>${r.date}</td><td>${fmt(r.totalBox)}</td><td>${fmt(r.withdraw)}</td><td>${fmt(r.totalBox-r.withdraw)}</td><td>${escapeHtml(r.note||'-')}</td></tr>`).join('')}
+      </tbody></table>`;
+    openPrintWindow(html);
+  };
+}
+
+function renderCashBarAdd(){
+  const appDiv = document.getElementById('appContainer');
+  appDiv.innerHTML = `
+    <div class="card">
+      <h3>Add Cash Bar Entry</h3>
+      <div class="row" style="margin-top:12px">
+        <div class="col"><label>Date</label><input id="cb_date" type="date" value="${isoToday()}"></div>
+        <div class="col"><label>Total Box</label><input id="cb_total" type="number" placeholder="0"></div>
+        <div class="col"><label>Withdraw</label><input id="cb_withdraw" type="number" placeholder="0"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="col"><label>Note</label><input id="cb_note" placeholder="optional"></div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" id="cb_cancel">Cancel</button>
+        <button class="btn primary" id="cb_save">Save</button>
+      </div>
+    </div>`;
+  
+  document.getElementById('cb_cancel').onclick = ()=> setActive('cashbar_all');
+  document.getElementById('cb_save').onclick = ()=>{
+    const date = document.getElementById('cb_date').value;
+    const totalBox = Number(document.getElementById('cb_total').value||0);
+    const withdraw = Number(document.getElementById('cb_withdraw').value||0);
+    const note = document.getElementById('cb_note').value.trim();
+    if(!date){ toast('Date required','error'); return; }
+    state.entries.push({ id:uid('cb'), date, totalBox, withdraw, note });
+    save(state); toast('Entry added','success'); setActive('cashbar_all');
+  };
+}
+// REPLACE the whole exportCashBarPdf with this version
+function exportCashBarPdf(monthIso){
+  const rows = state.entries.filter(r => ym(r.date) === monthIso);
+  const total = rows.reduce((s,r)=> s + Number(r.totalBox||0), 0);
+  const withdraw = rows.reduce((s,r)=> s + Number(r.withdraw||0), 0);
+  const left = total - withdraw;
+
+  const html = `
+    <table border="1" cellspacing="0" cellpadding="6" width="100%">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Date</th>
+          <th>Total Box</th>
+          <th>Withdraw</th>
+          <th>Left</th>
+          <th>Note</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map((r,i)=>{
+          const left = Number(r.totalBox||0) - Number(r.withdraw||0);
+          return `
+          <tr>
+            <td>${i+1}</td>
+            <td>${r.date}</td>
+            <td>${fmt(r.totalBox)}</td>
+            <td>${fmt(r.withdraw)}</td>
+            <td>${fmt(left)}</td>
+            <td style="text-align:left">${escapeHtml(r.note||'-')}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th colspan="2">Totals</th>
+          <th>${fmt(total)}</th>
+          <th>${fmt(withdraw)}</th>
+          <th>${fmt(left)}</th>
+          <th></th>
+        </tr>
+      </tfoot>
+    </table>`;
+
+  // ✅ Pass both html and data rows
+  openPrintWindow(html, rows);
+}
+
+
+
+
+/* =================== CASH BOX =================== */
+/* Data shape in JSON (compatible with your old backup):
+  cashBoxEntries: [{ id, date, totalBox, withdraw, towels, diet, note }]
+  Left is calculated: totalBox - withdraw - towels - (isMonday?diet:0)
+*/
+/* =================== CASH BOX =================== */
+/* Data shape in JSON:
+   cashBoxEntries: [{ id, date, totalBox, withdraw, towels, diet, note }]
+   Left = totalBox - withdraw - towels - (diet if Monday)
+*/
+/* =================== CASH BOX — Final Professional Version =================== */
+/* =================== CASH BOX (Full – month switch + edit/delete) =================== */
+function renderCashBoxAll(){
+  let month = state.lastCashBoxMonth || new Date().toISOString().slice(0,7);
+  const appDiv = document.getElementById('appContainer');
+
+  // Render main layout
+  const monthRows = state.cashBoxEntries.filter(r => ym(r.date) === month);
+  const mTotal = monthRows.reduce((s,r)=> s + Number(r.totalBox||0), 0);
+  const mWithdraw = monthRows.reduce((s,r)=> s + Number(r.withdraw||0), 0);
+  const mTowels = monthRows.reduce((s,r)=> s + Number(r.towels||0), 0);
+  const mLeft = mTotal - mWithdraw + mTowels;
+
+  appDiv.innerHTML = `
+    <div class="card">
+      <h3><i class="fa fa-box"></i> Cash Box</h3>
+      <div class="row" style="margin-bottom:12px">
+        <div class="col">
+          <input id="kb_month" type="month" value="${month}">
+        </div>
+        <div class="col" style="text-align:right">
+          <button class="btn primary" id="kb_expCsv"><i class="fa fa-file-csv"></i> Export CSV</button>
+          <button class="btn ghost" id="kb_expPdf"><i class="fa fa-file-pdf"></i> Export PDF</button>
+        </div>
+      </div>
+
+      <div class="kpis" style="margin-bottom:12px">
+        <div class="kpi"><div class="title">Total Box</div><div class="value">${fmt(mTotal)}</div></div>
+        <div class="kpi"><div class="title">Withdraw</div><div class="value">${fmt(mWithdraw)}</div></div>
+        <div class="kpi"><div class="title">Towels</div><div class="value">${fmt(mTowels)}</div></div>
+        <div class="kpi"><div class="title">Left</div><div class="value">${fmt(mLeft)}</div></div>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Date</th><th>Total Box</th><th>Withdraw</th>
+              <th>Towels</th><th>Left</th><th>Note</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${monthRows.map((r,i)=>{
+              const left = Number(r.totalBox||0) - Number(r.withdraw||0) + Number(r.towels||0);
+              return `<tr>
+                <td>${i+1}</td>
+                <td>${r.date}</td>
+                <td>${fmt(r.totalBox)}</td>
+                <td>${fmt(r.withdraw)}</td>
+                <td>${fmt(r.towels)}</td>
+                <td>${fmt(left)}</td>
+                <td>${escapeHtml(r.note||'')}</td>
+                <td>
+                  <button class="btn xs" data-edit="${r.id}"><i class="fa fa-pen"></i></button>
+                  <button class="btn xs danger" data-del="${r.id}"><i class="fa fa-trash"></i></button>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  // ===== Month selector =====
+  const monthInput = document.getElementById('kb_month');
+  monthInput.onchange = e=>{
+    state.lastCashBoxMonth = e.target.value;
+    renderCashBoxAll();
+  };
+
+  // ===== Exports =====
+  document.getElementById('kb_expCsv').onclick = ()=> exportCashBoxCsv(month);
+  document.getElementById('kb_expPdf').onclick = ()=> exportCashBoxPdf(month);
+
+  // ===== Edit/Delete Handlers =====
+  appDiv.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.onclick = ()=>{
+      const id = btn.dataset.del;
+      if(confirm('Delete this Cash Box record?')){
+        state.cashBoxEntries = state.cashBoxEntries.filter(r=>r.id!==id);
+        save(state);
+        toast('Record deleted','warn');
+        renderCashBoxAll();
+      }
+    };
+  });
+
+  appDiv.querySelectorAll('[data-edit]').forEach(btn=>{
+    btn.onclick = ()=>{
+      const id = btn.dataset.edit;
+      const rec = state.cashBoxEntries.find(r=>r.id===id);
+      if(rec) renderCashBoxEdit(rec);
+    };
+  });
+}
+function renderCashBoxAdd(){
+  const appDiv = document.getElementById('appContainer');
+  appDiv.innerHTML = `
+    <div class="card">
+      <h3><i class="fa fa-plus"></i> Add Cash Box Record</h3>
+      <div class="row" style="margin-top:12px">
+        <div class="col"><label>Date</label><input id="kx_date" type="date" value="${isoToday()}"></div>
+        <div class="col"><label>Total Box</label><input id="kx_total" type="number" placeholder="0"></div>
+        <div class="col"><label>Withdraw</label><input id="kx_withdraw" type="number" placeholder="0"></div>
+        <div class="col"><label>Towels (added to total)</label><input id="kx_towels" type="number" value="0"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="col"><label>Note</label><input id="kx_note" placeholder="optional"></div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" id="kx_cancel">Cancel</button>
+        <button class="btn primary" id="kx_add">Save</button>
+      </div>
+    </div>`;
+
+  document.getElementById('kx_cancel').onclick = ()=> setActive('cashbox_all');
+  document.getElementById('kx_add').onclick = ()=>{
+    const date = document.getElementById('kx_date').value;
+    const totalBox = Number(document.getElementById('kx_total').value||0);
+    const withdraw = Number(document.getElementById('kx_withdraw').value||0);
+    const towels = Number(document.getElementById('kx_towels').value||0);
+    const note = document.getElementById('kx_note').value.trim();
+
+    if(!date){ toast('Date required','error'); return; }
+
+    state.cashBoxEntries.push({ id:uid('kb'), date, totalBox, withdraw, towels, note });
+    save(state);
+    toast('Cash Box record added','success');
+    setActive('cashbox_all');
+  };
+}
+function renderCashBoxEdit(rec){
+  const appDiv = document.getElementById('appContainer');
+  appDiv.innerHTML = `
+    <div class="card">
+      <h3>Edit Cash Box Entry</h3>
+      <div class="row" style="margin-top:12px">
+        <div class="col"><label>Date</label><input id="kb_date" type="date" value="${rec.date}"></div>
+        <div class="col"><label>Total Box</label><input id="kb_total" type="number" value="${rec.totalBox}"></div>
+        <div class="col"><label>Withdraw</label><input id="kb_withdraw" type="number" value="${rec.withdraw}"></div>
+        <div class="col"><label>Towels</label><input id="kb_towels" type="number" value="${rec.towels}"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="col"><label>Note</label><input id="kb_note" value="${escapeHtml(rec.note||'')}"></div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" id="kb_cancel">Cancel</button>
+        <button class="btn primary" id="kb_update">Save Changes</button>
+      </div>
+    </div>`;
+
+  document.getElementById('kb_cancel').onclick = ()=> setActive('cashbox_all');
+  document.getElementById('kb_update').onclick = ()=>{
+    rec.date = document.getElementById('kb_date').value;
+    rec.totalBox = Number(document.getElementById('kb_total').value||0);
+    rec.withdraw = Number(document.getElementById('kb_withdraw').value||0);
+    rec.towels = Number(document.getElementById('kb_towels').value||0);
+    rec.note = document.getElementById('kb_note').value.trim();
+    save(state);
+    toast('Cash Box updated','success');
+    setActive('cashbox_all');
+  };
+}
+function exportCashBoxCsv(monthIso){
+  const rows = state.cashBoxEntries.filter(r => ym(r.date) === monthIso);
+  let csv = 'Date,Total Box,Withdraw,Towels,Left,Note\n';
+  rows.forEach(r=>{
+    const left = Number(r.totalBox||0) - Number(r.withdraw||0) + Number(r.towels||0);
+    csv += `${r.date},${fmt(r.totalBox)},${fmt(r.withdraw)},${fmt(r.towels)},${fmt(left)},"${(r.note||'').replace(/"/g,'""')}"\n`;
+  });
+  downloadCsv(csv, `cashbox-${monthIso}.csv`);
+}
+
+function exportCashBoxPdf(monthIso){
+  const rows = state.cashBoxEntries.filter(r => ym(r.date) === monthIso);
+  const total = rows.reduce((s,r)=> s+Number(r.totalBox||0),0);
+  const withdraw = rows.reduce((s,r)=> s+Number(r.withdraw||0),0);
+  const towels = rows.reduce((s,r)=> s+Number(r.towels||0),0);
+  const left = total - withdraw + towels;
+
+  const html = `
+    <h2>Cash Box Report (${monthIso})</h2>
+    <table border="1" cellspacing="0" cellpadding="6" width="100%">
+      <thead><tr>
+        <th>#</th><th>Date</th><th>Total Box</th><th>Withdraw</th>
+        <th>Towels</th><th>Left</th><th>Note</th>
+      </tr></thead>
+      <tbody>
+        ${rows.map((r,i)=>{
+          const left = Number(r.totalBox||0) - Number(r.withdraw||0) + Number(r.towels||0);
+          return `<tr>
+            <td>${i+1}</td>
+            <td>${r.date}</td>
+            <td>${fmt(r.totalBox)}</td>
+            <td>${fmt(r.withdraw)}</td>
+            <td>${fmt(r.towels)}</td>
+            <td>${fmt(left)}</td>
+            <td>${escapeHtml(r.note||'')}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th colspan="2">Totals</th>
+          <th>${fmt(total)}</th>
+          <th>${fmt(withdraw)}</th>
+          <th>${fmt(towels)}</th>
+          <th>${fmt(left)}</th>
+          <th></th>
+        </tr>
+      </tfoot>
+    </table>`;
+  openPrintWindow(html);
+}
+
+/* ===== Print helper (used by PDFs) ===== */
+// REPLACE your existing openPrintWindow with this version
+function openPrintWindow(innerHtml){
+  const html = `
+  <!doctype html>
+  <html>
+  <head>
+    <meta charset="utf-8">
+    <title>Report</title>
+    <style>
+      @page { size: A4 portrait; margin: 10mm; }
+      html,body{
+        font-family:"Segoe UI",Arial,sans-serif;
+        color:#222;
+        background:#fffef8;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      *{box-sizing:border-box;}
+
+      /* card background */
+      .pro-report{
+        border:1.5px solid #f3d64c;
+        border-radius:12px;
+        padding:18px 20px;
+        background:#fffef8;
+        box-shadow:0 0 5px rgba(0,0,0,0.08);
+      }
+      .pro-header{
+        display:flex;justify-content:space-between;align-items:center;
+        margin-bottom:10px;
+      }
+      .pro-title{font-size:18px;font-weight:700;color:#2f3b48;}
+      .pro-sub{font-size:12px;color:#666;}
+
+      .pro-kpis{display:flex;gap:10px;margin:12px 0 16px;}
+      .chip{
+        border:1px solid #f3d64c;
+        background:#fffbe8;
+        border-radius:10px;
+        padding:6px 12px;
+        font-size:13px;
+        font-weight:600;
+        box-shadow:inset 0 0 2px rgba(0,0,0,0.05);
+      }
+      .chip span{font-weight:400;color:#2f3b48;}
+
+      table.pro-table{
+        width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;
+      }
+      table.pro-table th,table.pro-table td{
+        border:1px solid #f3d64c;
+        padding:5px 6px;text-align:center;
+        white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      }
+      table.pro-table th{
+        background:#fff5c2;
+        color:#333;
+        font-weight:600;
+      }
+      table.pro-table td.note-cell{text-align:left;}
+      table.pro-table th.col-note,table.pro-table td.note-cell{width:38%;}
+      tr:nth-child(even) td{background:#fffef6;}
+      tfoot th{background:#fff2a0;font-weight:700;}
+
+      footer{
+        text-align:center;
+        font-size:11px;
+        color:#555;
+        margin-top:12px;
+      }
+      thead{display:table-header-group;}
+      tfoot{display:table-footer-group;}
+      tr{page-break-inside:avoid;}
+    </style>
+  </head>
+  <body>
+    ${innerHtml}
+  </body>
+  </html>`;
+
+  const win = window.open("", "_blank");
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+
+  // ensure rendering before print
+  setTimeout(()=>{win.focus();win.print();},600);
+}
+
+
+/* ===== Router ===== */
+function setActive(viewKey){
+  document.querySelectorAll('.submenu button').forEach(b=> b.classList.remove('active'));
+  const btn = document.querySelector(`.submenu button[data-view="${viewKey}"]`);
+  if(btn) btn.classList.add('active');
+  currentView = viewKey;
+  render();
+}
+function renderWithdrawalsReport(){
+  let month = new Date().toISOString().slice(0,7); // YYYY-MM
+
+  function refresh(){
+    const rows = state.withdrawals.filter(w=> ym(w.date) === month);
+
+    // aggregate totals per member
+    const totals = {};
+    rows.forEach(w=>{
+      const m = state.members.find(x=> x.id===w.memberId);
+      if(!m) return;
+      if(!totals[m.id]) totals[m.id] = {name:m.name, phone:m.phone||'', total:0};
+      totals[m.id].total += Number(w.amount)||0;
+    });
+    const arr = Object.values(totals).sort((a,b)=> b.total-a.total);
+
+    // write into the global container
+    app.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><h3>Withdrawals Report</h3><div class="muted small">Totals per member for selected month</div></div>
+          <div class="row">
+            <input id="monthPick" type="month" value="${month}"/>
+            <button class="btn primary" id="expCsv">Export CSV</button>
+            <button class="btn ghost" id="expPdf">Export PDF</button>
+            <button class="btn ghost" id="expXls">Export Excel</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <input id="filter" placeholder="Filter by name or phone..." />
+          <div style="margin-top:10px">
+            <table>
+              <thead><tr><th>#</th><th>Name</th><th>Phone</th><th>Total</th></tr></thead>
+              <tbody>
+                ${arr.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.phone)}</td><td class="text-right">${fmt(r.total)}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+
+    // handlers
+    app.querySelector('#monthPick').onchange = e=>{ month = e.target.value; refresh(); };
+    app.querySelector('#filter').oninput = e=>{
+      const q = e.target.value.toLowerCase();
+      app.querySelectorAll('tbody tr').forEach(tr=>{
+        tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+      });
+    };
+
+    app.querySelector('#expCsv').onclick = ()=>{
+      let csv = 'Name,Phone,Total\n';
+      arr.forEach(r=> csv += `"${r.name.replace(/"/g,'""')}","${(r.phone||'').replace(/"/g,'""')}",${fmt(r.total)}\n`);
+      downloadCsv(csv, `withdrawals-${month}.csv`);
+    };
+    app.querySelector('#expPdf').onclick = ()=>{
+      const html = `<h2>Withdrawals Report (${month})</h2>
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
+        <thead><tr><th>#</th><th>Name</th><th>Phone</th><th>Total</th></tr></thead>
+        <tbody>${arr.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.phone)}</td><td>${fmt(r.total)}</td></tr>`).join('')}</tbody>
+      </table>`;
+      openPrintWindow(html);
+    };
+    app.querySelector('#expXls').onclick = ()=>{
+      let tsv = 'Name\tPhone\tTotal\n';
+      arr.forEach(r=> tsv += `${r.name}\t${r.phone||''}\t${fmt(r.total)}\n`);
+      downloadCsv(tsv, `withdrawals-${month}.xls`);
+    };
+  }
+  refresh();
+}
+function render(){
+  switch(currentView){
+    case 'dashboard': renderDashboard(); break;
+
+    case 'members_all': renderMembersList(); break;
+    case 'members_add': renderMembersAdd(); break;
+
+    case 'withdrawals_all': renderWithdrawals(); break;
+    case 'withdrawals_report': 
+     case 'withdrawals_report': renderWithdrawalsReport(); break;
+      // For now just go to dashboard-style report:
+      renderDashboard(); 
+  break;
+
+    case 'gym_all': renderGymList(); break;
+    case 'gym_add': renderGymAdd(); break;
+
+    case 'cashbar_all': renderCashBarAll(); break;
+    case 'cashbar_add': renderCashBarAdd(); break;
+
+    case 'cashbox_all': renderCashBoxAll(); break;
+    case 'cashbox_add': renderCashBoxAdd(); break;
+
+    default: renderDashboard();
+  }
+}
+
+/* ===== Initial load ===== */
+currentView = 'dashboard';
+render();
+function openPrintWindow(innerHtml) {
+  // --- Extract data from the table HTML so totals are real ---
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(innerHtml, 'text/html');
+  const rows = Array.from(doc.querySelectorAll('tbody tr')).map(tr => {
+    const cells = tr.querySelectorAll('td');
+    return {
+      date: cells[1]?.innerText || '',
+      totalBox: parseFloat(cells[2]?.innerText.replace(/,/g, '')) || 0,
+      withdraw: parseFloat(cells[3]?.innerText.replace(/,/g, '')) || 0,
+      left: parseFloat(cells[4]?.innerText.replace(/,/g, '')) || 0
+    };
+  });
+
+  const totalBox = rows.reduce((s, r) => s + (r.totalBox || 0), 0);
+  const withdraw = rows.reduce((s, r) => s + (r.withdraw || 0), 0);
+  const left = totalBox - withdraw;
+  const fmt = n => Number(n || 0).toLocaleString();
+
+  const docHtml = `
+  <!doctype html>
+  <html>
+  <head>
+    <meta charset="utf-8">
+    <title>Cash Bar Report</title>
+    <style>
+      @page { size: A4 portrait; margin: 8mm; }
+      html, body {
+        font-family: "Segoe UI", Inter, Arial, sans-serif;
+        color: #222;
+        background: #fff;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      * { box-sizing: border-box; }
+
+      .wrap {
+        border: 1.5px solid #f3d64c;
+        border-radius: 10px;
+        padding: 14px 16px;
+        background: #fffef8;
+      }
+
+      h1 { margin: 0 0 6px 0; font-size: 18px; color: #1c3879; }
+      .sub { margin: 0 0 10px 0; font-size: 12px; color: #555; }
+
+      .kpis {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 10px 0 18px 0;
+      }
+      .kpi {
+        border: 1.5px solid #f3d64c;
+        border-radius: 20px;
+        padding: 5px 14px;
+        background: #fff5c2;
+        font-weight: 600;
+        color: #7a3a00;
+        font-size: 13px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 11px;
+        line-height: 1.25;
+      }
+      thead { display: table-header-group; }
+      tfoot { display: table-footer-group; }
+      tr { page-break-inside: avoid; }
+
+      th, td {
+        border: 1px solid #f3d64c;
+        padding: 4px 6px;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      th {
+        background: #fff5c2;
+        color: #333;
+        font-weight: 600;
+      }
+      tbody tr:nth-child(even) td { background: #fffef6; }
+      tfoot th { background: #fff2a0; font-weight: 700; }
+
+      /* Remove first (#) column */
+      thead th:first-child,
+      tbody td:first-child,
+      tfoot th:first-child { display: none; }
+
+      th:nth-child(2), td:nth-child(2) { width: 15%; } /* Date */
+      th:nth-child(3), td:nth-child(3) { width: 13%; } /* Total */
+      th:nth-child(4), td:nth-child(4) { width: 13%; } /* Withdraw */
+      th:nth-child(5), td:nth-child(5) { width: 13%; } /* Left */
+      th:nth-child(6), td:nth-child(6) { width: 46%; text-align: left; } /* Note wide */
+
+      footer {
+        text-align: center;
+        font-size: 11px;
+        color: #555;
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Cash Bar Report</h1>
+      <div class="sub">Month: ${new Date().toISOString().slice(0,7)} — Generated: ${new Date().toLocaleString()}</div>
+
+      <div class="kpis">
+        <div class="kpi">Total Box: ${fmt(totalBox)}</div>
+        <div class="kpi">Withdraw: ${fmt(withdraw)}</div>
+        <div class="kpi">Left: ${fmt(left)}</div>
+      </div>
+
+      ${innerHtml}
+    </div>
+    <footer>Fitness One Gym — Cash Report • ${new Date().toLocaleString()}</footer>
+  </body>
+  </html>`;
+
+  const w = window.open('', '_blank');
+  if (!w) {
+    alert('Pop-up blocked. Allow pop-ups to print.');
+    return;
+  }
+  w.document.open();
+  w.document.write(docHtml);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 600);
+}
+
+
+
+
+
+
+
+</script>
+</body>
+</html>
